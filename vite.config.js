@@ -35,6 +35,12 @@ function stylexPlugin() {
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
   plugins: [stylexPlugin(), react()],
+  server: {
+    // StyleX's dev CSS can't resolve `defineConsts` keys like `screens.wide`
+    // until their `.stylex.ts` file is compiled, so compile those first.
+    // https://github.com/meta/stylex/issues/1497
+    warmup: { clientFiles: ["./src/**/*.stylex.ts"] },
+  },
   build: {
     outDir: "build",
     sourcemap: true,
