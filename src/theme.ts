@@ -47,14 +47,6 @@ export function setYellowOnBlack(on: boolean) {
     ?.setAttribute("content", getComputedStyle(html).backgroundColor);
 }
 
-function readStoredTheme() {
-  try {
-    return localStorage.getItem("theme");
-  } catch {
-    return null;
-  }
-}
-
 function storeTheme(theme: "dark" | "light") {
   try {
     localStorage.setItem("theme", theme);
@@ -62,18 +54,13 @@ function storeTheme(theme: "dark" | "light") {
 }
 
 /**
- * Initialize theme based on localStorage or system preference.
- * Should be called before React renders to avoid flash of wrong theme.
+ * Applies the theme that `index.html` picked before the first paint, from
+ * localStorage or the system preference.
  * @example
  * initializeTheme()
  */
 export function initializeTheme() {
-  const stored = readStoredTheme();
-  setYellowOnBlack(
-    stored
-      ? stored === "dark"
-      : window.matchMedia("(prefers-color-scheme: dark)").matches
-  );
+  setYellowOnBlack(document.documentElement.classList.contains("dark"));
 }
 
 /**
