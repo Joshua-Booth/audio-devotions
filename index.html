@@ -51,6 +51,29 @@
     <meta name="apple-mobile-web-app-title" content="Audio Devotions" />
     <title>Audio Devotions</title>
     <meta name="theme-color" content="#ffffff" />
+
+    <!-- Pick the colour theme before the first paint, so yellow-on-black never flashes white. The app reads the class it sets. -->
+    <style>
+      html.dark {
+        background: #000000;
+      }
+    </style>
+    <script>
+      (() => {
+        let stored = null;
+        try {
+          stored = localStorage.getItem("theme");
+        } catch {}
+        const dark = stored
+          ? stored === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches;
+        if (!dark) return;
+        document.documentElement.classList.add("dark");
+        document
+          .querySelector('meta[name="theme-color"]')
+          .setAttribute("content", "#000000");
+      })();
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
