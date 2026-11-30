@@ -78,11 +78,6 @@ export function App() {
               {formatLongDate(date)}
             </span>
           </p>
-          {errored && (
-            <p {...stylex.props(styles.alert)}>
-              {`Not available yet. Press ${hasNext ? "Next" : "Back"}.`}
-            </p>
-          )}
           <p aria-live="polite" {...stylex.props(visuallyHidden.base)}>
             {errored
               ? `${title} isn't available yet. Press ${hasNext ? "Next" : "Back"}.`
@@ -91,18 +86,29 @@ export function App() {
         </div>
 
         <section aria-label="Player" {...stylex.props(styles.player)}>
-          <div>
-            <SeekSlider
-              currentTime={currentTime}
-              duration={duration}
-              disabled={errored}
-              onSeek={seekTo}
-              onSkip={skipBy}
-            />
-            <p aria-hidden {...stylex.props(styles.times)}>
-              <span>{formatClock(currentTime)}</span>
-              <span>{formatClock(duration)}</span>
-            </p>
+          <div {...stylex.props(styles.progress)}>
+            <div
+              {...stylex.props(styles.sameCell, errored && styles.invisible)}
+            >
+              <SeekSlider
+                currentTime={currentTime}
+                duration={duration}
+                disabled={errored}
+                onSeek={seekTo}
+                onSkip={skipBy}
+              />
+              <p aria-hidden {...stylex.props(styles.times)}>
+                <span>{formatClock(currentTime)}</span>
+                <span {...stylex.props(styles.endTime)}>
+                  {formatClock(duration)}
+                </span>
+              </p>
+            </div>
+            {errored && (
+              <p {...stylex.props(styles.sameCell, styles.alert)}>
+                {`Not available yet. Press ${hasNext ? "Next" : "Back"}.`}
+              </p>
+            )}
           </div>
 
           <div {...stylex.props(styles.buttons)}>
@@ -195,11 +201,17 @@ const styles = stylex.create({
     lineHeight: 1,
     fontWeight: 700,
   },
+  // On short, wide screens, the buttons are taller to fit each icon above its
+  // label, so the gaps above them shrink to make room
   main: {
     display: "flex",
     flexDirection: "column",
     flexGrow: 1,
-    gap: { default: "0.75rem", [screens.large]: "1.5rem" },
+    gap: {
+      default: "0.75rem",
+      [screens.sideways]: "0.5rem",
+      [screens.large]: "1.5rem",
+    },
   },
   nowPlaying: {
     marginBlock: "auto",
@@ -218,7 +230,11 @@ const styles = stylex.create({
     hyphens: "auto",
   },
   date: {
-    marginTop: { default: "0.75rem", [screens.wide]: "1rem" },
+    marginTop: {
+      default: "0.75rem",
+      [screens.sideways]: "0.5rem",
+      [screens.large]: "1rem",
+    },
     fontSize: textSize.primary,
     lineHeight: 1.25,
     fontWeight: 700,
@@ -230,44 +246,79 @@ const styles = stylex.create({
     display: { default: "none", [screens.wide]: "inline" },
   },
   alert: {
-    maxWidth: "20em",
-    marginInline: "auto",
-    marginTop: { default: "1rem", [screens.wide]: "1.5rem" },
-    paddingInline: { default: "1rem", [screens.wide]: "1.5rem" },
-    paddingBlock: { default: "0.75rem", [screens.wide]: "1rem" },
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingInline: { default: "0.5rem", [screens.wide]: "1.5rem" },
+    paddingBlock: "0.5rem",
     borderRadius: "2rem",
     borderWidth: 5,
     borderStyle: "solid",
     borderColor: colors.alertEdge,
     backgroundColor: colors.alert,
     color: colors.alertInk,
-    fontSize: textSize.primary,
-    lineHeight: 1.25,
+    // Two lines fit in the slider and times' space, but three would push the
+    // buttons down. Where the second line ("yet. Press Next." or "Back.",
+    // 7.45em at most) won't fit inside the page's and alert's padding and the
+    // border, the text shrinks until it does. This only happens below 40rem
+    // wide, where the page's padding is 0.75rem.
+    fontSize: `min(${textSize.primary}, (100vw - 2.5rem - 10px) / 7.5)`,
+    lineHeight: 1,
     fontWeight: 700,
+    textAlign: "center",
+    textWrap: "balance",
   },
   player: {
     display: "flex",
     flexDirection: "column",
-    gap: { default: "0.75rem", [screens.large]: "1.5rem" },
+    gap: {
+      default: "0.75rem",
+      [screens.sideways]: "0.5rem",
+      [screens.large]: "1.5rem",
+    },
+  },
+  // When a recording fails, the alert takes the place of the slider and
+  // times, so it doesn't push the buttons down
+  progress: {
+    display: "grid",
+  },
+  sameCell: {
+    gridArea: "1 / 1",
+    minWidth: 0,
+  },
+  invisible: {
+    visibility: "hidden",
   },
   times: {
     display: "flex",
+    flexWrap: "wrap",
     justifyContent: "space-between",
-    marginTop: { default: "0.25rem", [screens.wide]: "0.5rem" },
+    columnGap: "1rem",
+    marginTop: { default: "0.25rem", [screens.large]: "0.5rem" },
     fontSize: textSize.primary,
     lineHeight: 1.25,
     fontWeight: 700,
     fontVariantNumeric: "tabular-nums",
   },
+  // Stays on the right when the times wrap onto two lines
+  endTime: {
+    marginInlineStart: "auto",
+  },
   buttons: {
     display: "grid",
+    // In one row, Play keeps room for "Pause", its widest label, and the
+    // others share what's left
     gridTemplateColumns: {
       default: "repeat(2, minmax(0, 1fr))",
-      [screens.sideways]: "repeat(4, minmax(0, 1fr))",
-      [screens.large]: "repeat(4, minmax(0, 1fr))",
+      [screens.narrowest]: "minmax(0, 1fr)",
+      [screens.sideways]:
+        "minmax(0, 1fr) minmax(0, 1fr) minmax(9.5rem, 1fr) minmax(0, 1fr)",
+      [screens.large]:
+        "minmax(0, 1fr) minmax(0, 1fr) minmax(9.5rem, 1fr) minmax(0, 1fr)",
     },
     gridTemplateAreas: {
       default: "'stop play' 'back next'",
+      [screens.narrowest]: "'stop' 'play' 'back' 'next'",
       [screens.sideways]: "'back stop play next'",
       [screens.large]: "'back stop play next'",
     },
