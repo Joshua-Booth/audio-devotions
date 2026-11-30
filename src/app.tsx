@@ -78,11 +78,6 @@ export function App() {
               {formatLongDate(date)}
             </span>
           </p>
-          {errored && (
-            <p {...stylex.props(styles.alert)}>
-              {`Not available yet. Press ${hasNext ? "Next" : "Back"}.`}
-            </p>
-          )}
           <p aria-live="polite" {...stylex.props(visuallyHidden.base)}>
             {errored
               ? `${title} isn't available yet. Press ${hasNext ? "Next" : "Back"}.`
@@ -91,20 +86,29 @@ export function App() {
         </div>
 
         <section aria-label="Player" {...stylex.props(styles.player)}>
-          <div>
-            <SeekSlider
-              currentTime={currentTime}
-              duration={duration}
-              disabled={errored}
-              onSeek={seekTo}
-              onSkip={skipBy}
-            />
-            <p aria-hidden {...stylex.props(styles.times)}>
-              <span>{formatClock(currentTime)}</span>
-              <span {...stylex.props(styles.endTime)}>
-                {formatClock(duration)}
-              </span>
-            </p>
+          <div {...stylex.props(styles.progress)}>
+            <div
+              {...stylex.props(styles.sameCell, errored && styles.invisible)}
+            >
+              <SeekSlider
+                currentTime={currentTime}
+                duration={duration}
+                disabled={errored}
+                onSeek={seekTo}
+                onSkip={skipBy}
+              />
+              <p aria-hidden {...stylex.props(styles.times)}>
+                <span>{formatClock(currentTime)}</span>
+                <span {...stylex.props(styles.endTime)}>
+                  {formatClock(duration)}
+                </span>
+              </p>
+            </div>
+            {errored && (
+              <p {...stylex.props(styles.sameCell, styles.alert)}>
+                {`Not available yet. Press ${hasNext ? "Next" : "Back"}.`}
+              </p>
+            )}
           </div>
 
           <div {...stylex.props(styles.buttons)}>
@@ -232,11 +236,11 @@ const styles = stylex.create({
     display: { default: "none", [screens.wide]: "inline" },
   },
   alert: {
-    maxWidth: "20em",
-    marginInline: "auto",
-    marginTop: { default: "1rem", [screens.wide]: "1.5rem" },
-    paddingInline: { default: "1rem", [screens.wide]: "1.5rem" },
-    paddingBlock: { default: "0.75rem", [screens.wide]: "1rem" },
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingInline: { default: "0.5rem", [screens.wide]: "1.5rem" },
+    paddingBlock: "0.5rem",
     borderRadius: "2rem",
     borderWidth: 5,
     borderStyle: "solid",
@@ -244,13 +248,29 @@ const styles = stylex.create({
     backgroundColor: colors.alert,
     color: colors.alertInk,
     fontSize: textSize.primary,
-    lineHeight: 1.25,
+    lineHeight: 1,
     fontWeight: 700,
+    textAlign: "center",
+    textWrap: "balance",
+    overflowWrap: "anywhere",
+    hyphens: "auto",
   },
   player: {
     display: "flex",
     flexDirection: "column",
     gap: { default: "0.75rem", [screens.large]: "1.5rem" },
+  },
+  // When a recording fails, the alert takes the place of the slider and
+  // times, so it doesn't push the buttons down
+  progress: {
+    display: "grid",
+  },
+  sameCell: {
+    gridArea: "1 / 1",
+    minWidth: 0,
+  },
+  invisible: {
+    visibility: "hidden",
   },
   times: {
     display: "flex",
