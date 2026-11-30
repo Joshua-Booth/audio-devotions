@@ -101,7 +101,9 @@ export function App() {
             />
             <p aria-hidden {...stylex.props(styles.times)}>
               <span>{formatClock(currentTime)}</span>
-              <span>{formatClock(duration)}</span>
+              <span {...stylex.props(styles.endTime)}>
+                {formatClock(duration)}
+              </span>
             </p>
           </div>
 
@@ -218,7 +220,7 @@ const styles = stylex.create({
     hyphens: "auto",
   },
   date: {
-    marginTop: { default: "0.75rem", [screens.wide]: "1rem" },
+    marginTop: { default: "0.75rem", [screens.large]: "1rem" },
     fontSize: textSize.primary,
     lineHeight: 1.25,
     fontWeight: 700,
@@ -252,22 +254,34 @@ const styles = stylex.create({
   },
   times: {
     display: "flex",
+    flexWrap: "wrap",
     justifyContent: "space-between",
-    marginTop: { default: "0.25rem", [screens.wide]: "0.5rem" },
+    columnGap: "1rem",
+    marginTop: { default: "0.25rem", [screens.large]: "0.5rem" },
     fontSize: textSize.primary,
     lineHeight: 1.25,
     fontWeight: 700,
     fontVariantNumeric: "tabular-nums",
   },
+  // Stays on the right when the times wrap onto two lines
+  endTime: {
+    marginInlineStart: "auto",
+  },
   buttons: {
     display: "grid",
+    // In one row, Play keeps room for "Pause", its widest label, and the
+    // others share what's left
     gridTemplateColumns: {
       default: "repeat(2, minmax(0, 1fr))",
-      [screens.sideways]: "repeat(4, minmax(0, 1fr))",
-      [screens.large]: "repeat(4, minmax(0, 1fr))",
+      [screens.narrowest]: "minmax(0, 1fr)",
+      [screens.sideways]:
+        "minmax(0, 1fr) minmax(0, 1fr) minmax(9.5rem, 1fr) minmax(0, 1fr)",
+      [screens.large]:
+        "minmax(0, 1fr) minmax(0, 1fr) minmax(9.5rem, 1fr) minmax(0, 1fr)",
     },
     gridTemplateAreas: {
       default: "'stop play' 'back next'",
+      [screens.narrowest]: "'stop' 'play' 'back' 'next'",
       [screens.sideways]: "'back stop play next'",
       [screens.large]: "'back stop play next'",
     },

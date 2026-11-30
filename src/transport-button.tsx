@@ -68,31 +68,41 @@ const styles = stylex.create({
     opacity: { default: 1, ":disabled": 0.5 },
     transform: { default: null, ":active": "scale(0.98)" },
   },
+  // Each icon sits above its label. Below 40rem wide, Back and Next are short
+  // and wide, so theirs sits beside it.
   main: {
     minHeight: {
       default: "9rem",
       [screens.sideways]: "5rem",
       [screens.large]: "13rem",
     },
-    flexDirection: { default: "column", [screens.sideways]: "row" },
-    gap: { default: "0.25rem", [screens.sideways]: "0.75rem" },
+    flexDirection: "column",
+    gap: "0.25rem",
   },
   side: {
     minHeight: { default: "5rem", [screens.large]: "13rem" },
-    flexDirection: { default: "row", [screens.large]: "column" },
+    flexDirection: {
+      default: "row",
+      [screens.sideways]: "column",
+      [screens.large]: "column",
+    },
     flexWrap: { default: null, [screens.narrow]: "wrap" },
-    gap: { default: "0.5rem", [screens.large]: "0.25rem" },
+    gap: {
+      default: "0.5rem",
+      [screens.sideways]: "0.25rem",
+      [screens.large]: "0.25rem",
+    },
   },
   mainIcon: {
     flexShrink: 0,
     width: {
       default: "4rem",
-      [screens.sideways]: "2.5rem",
+      [screens.sideways]: "2.25rem",
       [screens.large]: "6.5rem",
     },
     height: {
       default: "4rem",
-      [screens.sideways]: "2.5rem",
+      [screens.sideways]: "2.25rem",
       [screens.large]: "6.5rem",
     },
   },
