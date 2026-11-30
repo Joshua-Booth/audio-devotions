@@ -6,7 +6,7 @@ import {
   StopIcon,
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import ReactPlayer from "react-player";
 
 import { formatClock, formatLongDate, formatShortDate } from "./format";
@@ -38,16 +38,23 @@ export function App() {
   } = useAudioPlayer();
   const showPause = !errored && playing;
   const backRef = useRef<HTMLButtonElement>(null);
+  const stopRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
+  // When the focused button hides or is disabled, move focus to one that
+  // works: Play, or after a failure the button the message names. A layout
+  // effect still sees focus on a button that's just been disabled.
+  useLayoutEffect(() => {
     const focused = document.activeElement;
-    const focusedButtonHid =
+    const lostFocus =
       (!hasPrevious && focused === backRef.current) ||
-      (!hasNext && focused === nextRef.current);
-    if (focusedButtonHid) playRef.current?.focus();
-  }, [hasPrevious, hasNext]);
+      (!hasNext && focused === nextRef.current) ||
+      (errored && (focused === playRef.current || focused === stopRef.current));
+    if (!lostFocus) return;
+    const target = errored ? (hasNext ? nextRef : backRef) : playRef;
+    target.current?.focus();
+  }, [hasPrevious, hasNext, errored]);
 
   return (
     <div {...stylex.props(styles.page)}>
@@ -113,6 +120,7 @@ export function App() {
               label="Stop"
               onClick={stop}
               disabled={errored}
+              ref={stopRef}
             />
             <TransportButton
               control="play"

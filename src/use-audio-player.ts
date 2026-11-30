@@ -1,9 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import { type Devotion, getDevotions } from "./sources";
 
 // A real .wav file, so ReactPlayer keeps rendering an <audio> element for it
 const KEEP_ALIVE_SILENCE = "/silence.wav";
+
+// How often to check for a new day and try a failed recording again
+const CHECK_INTERVAL_MS = 30_000;
+
+// Pressing Play this close to the end starts the recording again
+const END_SLACK_SECONDS = 0.25;
 
 const isSameDay = (a?: Devotion, b?: Devotion) =>
   a?.date.toDateString() === b?.date.toDateString();
@@ -18,6 +30,8 @@ export function useAudioPlayer() {
   const [errored, setErrored] = useState(false);
 
   const playerRef = useRef<HTMLVideoElement | null>(null);
+  // Where a recording that failed part-way picks up once it loads again
+  const resumeAtRef = useRef(0);
 
   // Derived values
   const { name: title, date } = devotions[currentIndex]!;
@@ -25,24 +39,47 @@ export function useAudioPlayer() {
   const hasNext = currentIndex < devotions.length - 1;
 
   const reset = useCallback((newUrl: string) => {
+    resumeAtRef.current = 0;
     setUrl(newUrl);
     setCurrentTime(0);
     setDuration(Number.NaN);
     setErrored(false);
   }, []);
 
+  // Today's devotions, switching to them first if the day has changed
+  const todaysDevotions = useCallback(() => {
+    const today = getDevotions();
+    if (isSameDay(today[0], devotions[0])) return devotions;
+    setDevotions(today);
+    return today;
+  }, [devotions]);
+
   const load = useCallback(
     (index: number) => {
-      const newUrl = devotions[index]?.url;
+      const newUrl = todaysDevotions()[index]?.url;
       if (!newUrl) return;
       setCurrentIndex(index);
       reset(newUrl);
     },
-    [devotions, reset]
+    [todaysDevotions, reset]
   );
 
+  // Loads today's recording on a new day, and says whether the day changed.
+  // Michael Youssef plays Friday's all weekend, so a recording that stays the
+  // same carries on as it was.
+  const moveToNewDay = useCallback(() => {
+    const today = todaysDevotions();
+    if (today === devotions) return false;
+    const newUrl = today[currentIndex]!.url;
+    if (newUrl !== url) reset(newUrl);
+    return true;
+  }, [todaysDevotions, devotions, currentIndex, url, reset]);
+
   const handleError = useCallback(() => {
+    const position = playerRef.current?.currentTime ?? 0;
+    if (position > 0) resumeAtRef.current = position;
     setErrored(true);
+    setPlaying(false);
     setCurrentTime(0);
     setDuration(Number.NaN);
     setUrl(KEEP_ALIVE_SILENCE);
@@ -64,21 +101,42 @@ export function useAudioPlayer() {
     [handleError]
   );
 
+  // Moves to a new day, and tries a failed recording again, when the screen
+  // wakes, when the network comes back and every so often on screen. The
+  // message stays up while a retry loads, so a missing file doesn't flicker.
+  const checkIn = useEffectEvent(() => {
+    if (document.visibilityState !== "visible") return;
+    if (!playing && moveToNewDay()) return;
+    if (errored) setUrl(devotions[currentIndex]!.url);
+  });
+
   useEffect(() => {
-    const moveToNewDay = () => {
-      if (document.visibilityState !== "visible" || playing) return;
-      const today = getDevotions();
-      if (isSameDay(today[0], devotions[0])) return;
-      setDevotions(today);
-      const newUrl = today[currentIndex]?.url;
-      if (newUrl) reset(newUrl);
+    const listener = () => checkIn();
+    const timer = setInterval(listener, CHECK_INTERVAL_MS);
+    document.addEventListener("visibilitychange", listener);
+    window.addEventListener("online", listener);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", listener);
+      window.removeEventListener("online", listener);
     };
-    document.addEventListener("visibilitychange", moveToNewDay);
-    return () => document.removeEventListener("visibilitychange", moveToNewDay);
-  }, [playing, devotions, currentIndex, reset]);
+  }, []);
+
+  const play = useCallback(() => {
+    // On a new day, Play starts today's recording rather than yesterday's
+    moveToNewDay();
+    const player = playerRef.current;
+    if (player && player.currentTime >= player.duration - END_SLACK_SECONDS) {
+      player.currentTime = 0;
+      setCurrentTime(0);
+    }
+    setPlaying(true);
+  }, [moveToNewDay]);
 
   const togglePlay = () => {
-    if (!errored) setPlaying((prev) => !prev);
+    if (errored) return;
+    if (playing) setPlaying(false);
+    else play();
   };
 
   const stop = () => {
@@ -104,12 +162,21 @@ export function useAudioPlayer() {
   );
   const next = useCallback(() => load(currentIndex + 1), [currentIndex, load]);
 
-  const readDuration = (e: React.SyntheticEvent<HTMLVideoElement>) => {
-    const { duration } = e.target as HTMLVideoElement;
-    if (!errored && Number.isFinite(duration)) setDuration(duration);
-  };
-
   const keepingAlive = url === KEEP_ALIVE_SILENCE;
+
+  const readDuration = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const player = e.target as HTMLVideoElement;
+    if (keepingAlive || !Number.isFinite(player.duration)) return;
+    setDuration(player.duration);
+    if (!errored) return;
+    // A retry loaded, so clear the message and pick up where it dropped
+    setErrored(false);
+    if (resumeAtRef.current > 0) {
+      player.currentTime = resumeAtRef.current;
+      setCurrentTime(resumeAtRef.current);
+      resumeAtRef.current = 0;
+    }
+  };
 
   const playerProps = {
     src: url,
@@ -131,7 +198,9 @@ export function useAudioPlayer() {
     },
     onError: () => {
       if (keepingAlive) return;
-      console.warn(`[Audio Devotions] Failed to load: ${title}`, url);
+      if (!errored) {
+        console.warn(`[Audio Devotions] Failed to load: ${title}`, url);
+      }
       handleError();
     },
   };
@@ -144,10 +213,7 @@ export function useAudioPlayer() {
       artist: "Audio Devotions",
     });
 
-    navigator.mediaSession.setActionHandler(
-      "play",
-      errored ? null : () => setPlaying(true)
-    );
+    navigator.mediaSession.setActionHandler("play", errored ? null : play);
     navigator.mediaSession.setActionHandler(
       "pause",
       errored ? null : () => setPlaying(false)
@@ -164,7 +230,7 @@ export function useAudioPlayer() {
       navigator.mediaSession.setActionHandler("nexttrack", null);
       navigator.mediaSession.setActionHandler("previoustrack", null);
     };
-  }, [title, errored, hasNext, hasPrevious, next, previous]);
+  }, [title, errored, hasNext, hasPrevious, next, previous, play]);
 
   return {
     attachPlayer,
