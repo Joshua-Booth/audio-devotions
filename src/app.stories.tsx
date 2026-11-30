@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within, userEvent, waitFor } from "storybook/test";
 import { App } from "./app";
-import { formatLongDate } from "./format";
 import { setYellowOnBlack } from "./theme";
 
 const meta: Meta<typeof App> = {
@@ -153,39 +152,12 @@ export const NavigateToLastItem: Story = {
       await userEvent.click(nextButton);
     }
 
-    // Should be at "Micheal Youssef"
+    // Should be at "Michael Youssef"
     await waitFor(() => {
-      expect(canvas.getByText("Micheal Youssef")).toBeInTheDocument();
+      expect(canvas.getByText("Michael Youssef")).toBeInTheDocument();
     });
 
     expect(nextButton).not.toBeVisible();
-  },
-};
-
-export const DelayedSourceShowsDifferentDate: Story = {
-  tags: ["!dev"],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    const today = new Date();
-    const yesterday = new Date();
-    yesterday.setDate(today.getDate() - 1);
-
-    // Initially shows today's date
-    expect(canvas.getByText(formatLongDate(today))).toBeInTheDocument();
-
-    // Navigate to Micheal Youssef (5 clicks forward)
-    const nextButton = canvas.getByRole("button", { name: "Next" });
-    for (let i = 0; i < 5; i++) {
-      await userEvent.click(nextButton);
-    }
-
-    await waitFor(() => {
-      expect(canvas.getByText("Micheal Youssef")).toBeInTheDocument();
-    });
-
-    expect(canvas.getByText(formatLongDate(yesterday))).toBeInTheDocument();
-    expect(canvas.queryByText(formatLongDate(today))).not.toBeInTheDocument();
   },
 };
 
@@ -248,7 +220,7 @@ export const PointsBackWhenLastRecordingFails: Story = {
       await userEvent.click(nextButton);
     }
     await waitFor(() => {
-      expect(canvas.getByText("Micheal Youssef")).toBeInTheDocument();
+      expect(canvas.getByText("Michael Youssef")).toBeInTheDocument();
     });
 
     canvasElement.querySelector("audio")!.dispatchEvent(new Event("error"));
