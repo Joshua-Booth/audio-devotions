@@ -31,7 +31,7 @@ Run `pnpm build` to create a production build.
 Add an entry to `SOURCES` in [sources.ts](src/sources.ts) with:
 
 - `name`: shown in the app exactly as written
-- `daysBehind`: how many days late the source publishes (0 for today's)
+- `weekdaysOnly` (optional): `true` if the source skips weekends, so Saturday and Sunday play Friday's recording
 - `url`: builds the recording's link from the day's year, month and day
 
 _Note: The source must update with each day as a daily devotional._

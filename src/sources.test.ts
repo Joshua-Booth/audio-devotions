@@ -9,7 +9,7 @@ describe("getDevotions", () => {
       "Word For Today",
       "Our Daily Bread",
       "Faith's Checkbook",
-      "Micheal Youssef",
+      "Michael Youssef",
     ]);
   });
 
@@ -22,20 +22,30 @@ describe("getDevotions", () => {
       "https://resources.vision.org.au/audio/thewordfortoday/20260309.mp3",
       "https://dzxuyknqkmi1e.cloudfront.net/odb/2026/03/odb-03-09-26.mp3",
       "https://mp3.sermonaudio.com/filearea/fcb0309/fcb0309.mp3",
-      "https://web.audio.ltw.org/2026/ltw20260308.mp3",
+      "https://web.audio.ltw.org/2026/ltw20260309.mp3",
     ]);
   });
 
-  it("dates today's sources today and delayed sources yesterday", () => {
-    const today = new Date(2026, 9, 4);
-    const dates = getDevotions(today).map((d) => d.date.toDateString());
+  it("dates every devotion today on a weekday", () => {
+    const friday = new Date(2026, 9, 2);
+    const dates = getDevotions(friday).map((d) => d.date.toDateString());
 
-    expect(dates.slice(0, 5)).toEqual(Array(5).fill(today.toDateString()));
-    expect(dates[5]).toBe(new Date(2026, 9, 3).toDateString());
+    expect(dates).toEqual(Array(6).fill(friday.toDateString()));
   });
 
-  it("files a delayed recording under the year it's for", () => {
-    const [, , , , , youssef] = getDevotions(new Date(2027, 0, 1));
-    expect(youssef?.url).toBe("https://web.audio.ltw.org/2026/ltw20261231.mp3");
+  it.each([
+    ["Saturday", new Date(2026, 9, 3)],
+    ["Sunday", new Date(2026, 9, 4)],
+  ])("plays Friday's Michael Youssef on a %s", (_, weekend) => {
+    const dates = getDevotions(weekend).map((d) => d.date.toDateString());
+
+    expect(dates.slice(0, 5)).toEqual(Array(5).fill(weekend.toDateString()));
+    expect(dates[5]).toBe(new Date(2026, 9, 2).toDateString());
+  });
+
+  it("files a weekend's Friday recording under the year it's for", () => {
+    // 1 January 2028 is a Saturday
+    const [, , , , , youssef] = getDevotions(new Date(2028, 0, 1));
+    expect(youssef?.url).toBe("https://web.audio.ltw.org/2027/ltw20271231.mp3");
   });
 });

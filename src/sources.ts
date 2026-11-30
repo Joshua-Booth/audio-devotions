@@ -11,44 +11,40 @@ interface DayParts {
 
 interface Source {
   name: string;
-  daysBehind: number;
+  /** The source skips weekends, so Saturday and Sunday play Friday's recording. */
+  weekdaysOnly?: boolean;
   url: (day: DayParts) => string;
 }
 
 const SOURCES: Source[] = [
   {
     name: "Charles Spurgeon - Morning",
-    daysBehind: 0,
     url: ({ month, day }) =>
       `https://stream.biblegateway.com/media/32/morning-and-evening/${month}${day}m.mp3`,
   },
   {
     name: "Charles Spurgeon - Evening",
-    daysBehind: 0,
     url: ({ month, day }) =>
       `https://stream.biblegateway.com/media/32/morning-and-evening/${month}${day}e.mp3`,
   },
   {
     name: "Word For Today",
-    daysBehind: 0,
     url: ({ year, month, day }) =>
       `https://resources.vision.org.au/audio/thewordfortoday/${year}${month}${day}.mp3`,
   },
   {
     name: "Our Daily Bread",
-    daysBehind: 0,
     url: ({ year, shortYear, month, day }) =>
       `https://dzxuyknqkmi1e.cloudfront.net/odb/${year}/${month}/odb-${month}-${day}-${shortYear}.mp3`,
   },
   {
     name: "Faith's Checkbook",
-    daysBehind: 0,
     url: ({ month, day }) =>
       `https://mp3.sermonaudio.com/filearea/fcb${month}${day}/fcb${month}${day}.mp3`,
   },
   {
-    name: "Micheal Youssef",
-    daysBehind: 1,
+    name: "Michael Youssef",
+    weekdaysOnly: true,
     url: ({ year, month, day }) =>
       `https://web.audio.ltw.org/${year}/ltw${year}${month}${day}.mp3`,
   },
@@ -72,13 +68,21 @@ export interface Devotion {
   date: Date;
 }
 
+// Steps a Saturday or Sunday back to the Friday before it
+function lastWeekday(date: Date): Date {
+  const day = date.getDay();
+  const daysBack = day === 0 ? 2 : day === 6 ? 1 : 0;
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() - daysBack
+  );
+}
+
 export function getDevotions(today = new Date()): Devotion[] {
-  return SOURCES.map(({ name, daysBehind, url }) => {
-    const date = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() - daysBehind
-    );
-    return { name, url: url(dayParts(date)), date };
+  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return SOURCES.map(({ name, weekdaysOnly, url }) => {
+    const day = weekdaysOnly ? lastWeekday(date) : date;
+    return { name, url: url(dayParts(day)), date: day };
   });
 }
