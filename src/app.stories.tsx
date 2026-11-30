@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within, userEvent, waitFor } from "storybook/test";
+import { expect, fireEvent, within, userEvent, waitFor } from "storybook/test";
 import { App } from "./app";
+import { formatLongDate } from "./format";
 import { setYellowOnBlack } from "./theme";
 
 const meta: Meta<typeof App> = {
@@ -12,6 +13,47 @@ const meta: Meta<typeof App> = {
 
 export default meta;
 type Story = StoryObj<typeof App>;
+
+const RealDate = Date;
+let clockTime: number | undefined;
+
+// A Date that reads the time `setClock` sets, so a story can move to another day
+class ClockDate extends RealDate {
+  constructor(...args: unknown[]) {
+    if (args.length === 0) super(clockTime ?? RealDate.now());
+    else super(...(args as [string]));
+  }
+  static override now = () => clockTime ?? RealDate.now();
+}
+
+const setClock = (time: Date) => {
+  clockTime = time.getTime();
+};
+
+// Starts a story at the given local time, and puts the real clock back after
+const startAt = (time: Date) => () => {
+  setClock(time);
+  globalThis.Date = ClockDate as DateConstructor;
+  return () => {
+    globalThis.Date = RealDate;
+    clockTime = undefined;
+  };
+};
+
+const goToLastRecording = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  for (let i = 0; i < 5; i++) {
+    await userEvent.click(canvas.getByRole("button", { name: "Next" }));
+  }
+  await waitFor(() => {
+    expect(canvas.getByText("Michael Youssef")).toBeInTheDocument();
+  });
+};
+
+const failRecording = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector("audio")!.dispatchEvent(new Event("error"));
+
+const wakeScreen = () => document.dispatchEvent(new Event("visibilitychange"));
 
 export const Default: Story = {};
 
@@ -313,6 +355,156 @@ export const ChangeColourTheme: Story = {
     await waitFor(() => {
       expect(document.documentElement.classList.contains("dark")).toBe(false);
       expect(localStorage.getItem("theme")).toBe("light");
+    });
+  },
+};
+
+export const KeepsMichaelYoussefOverTheWeekend: Story = {
+  tags: ["!dev"],
+  beforeEach: startAt(new Date(2026, 10, 27, 20)), // Friday evening
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await goToLastRecording(canvasElement);
+    const position = canvas.getByRole("slider", { name: "Playback position" });
+    await waitFor(() => expect(position).toBeEnabled());
+
+    // Saturday plays Friday's recording again, so it carries on as it was
+    setClock(new Date(2026, 10, 28, 7));
+    wakeScreen();
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(position).toBeEnabled();
+  },
+};
+
+export const MissingWeekendRecordingDoesNotFlicker: Story = {
+  tags: ["!dev"],
+  beforeEach: startAt(new Date(2026, 10, 27, 20)), // Friday evening
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await goToLastRecording(canvasElement);
+
+    // Friday's Michael Youssef file is missing, so every load of it fails
+    const audio = canvasElement.querySelector("audio")!;
+    audio.addEventListener("loadstart", () => {
+      if (audio.src.includes("ltw")) audio.dispatchEvent(new Event("error"));
+    });
+    failRecording(canvasElement);
+    const message = "Not available yet. Press Back.";
+    await waitFor(() => expect(canvas.getByText(message)).toBeVisible());
+
+    let messageHid = false;
+    const watcher = new MutationObserver(() => {
+      if (!canvas.queryByText(message)) messageHid = true;
+    });
+    watcher.observe(canvasElement, { childList: true, subtree: true });
+
+    // Saturday plays the same missing file, so the message stays put
+    setClock(new Date(2026, 10, 28, 7));
+    wakeScreen();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    watcher.disconnect();
+
+    expect(messageHid).toBe(false);
+  },
+};
+
+export const RetriesWhenTheNetworkComesBack: Story = {
+  tags: ["!dev"],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => {
+      expect(canvasElement.querySelector("audio")).toBeInTheDocument();
+    });
+    failRecording(canvasElement);
+    await waitFor(() => {
+      expect(canvas.getByText("Not available yet. Press Next.")).toBeVisible();
+    });
+
+    window.dispatchEvent(new Event("online"));
+
+    await waitFor(() => {
+      expect(
+        canvas.queryByText("Not available yet. Press Next.")
+      ).not.toBeInTheDocument();
+    });
+    expect(canvas.getByRole("button", { name: "Play" })).toBeEnabled();
+  },
+};
+
+export const MovesToTheNewDayAfterAFailure: Story = {
+  tags: ["!dev"],
+  beforeEach: startAt(new Date(2026, 11, 1, 19)), // Tuesday evening
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Play" }));
+    failRecording(canvasElement);
+    await waitFor(() => {
+      expect(canvas.getByText("Not available yet. Press Next.")).toBeVisible();
+    });
+
+    const wednesday = new Date(2026, 11, 2, 8);
+    setClock(wednesday);
+    wakeScreen();
+
+    await waitFor(() => {
+      expect(canvas.getByText(formatLongDate(wednesday))).toBeInTheDocument();
+    });
+    expect(canvas.getByRole("button", { name: "Play" })).toBeEnabled();
+  },
+};
+
+export const PlayStartsTheNewDay: Story = {
+  tags: ["!dev"],
+  beforeEach: startAt(new Date(2026, 11, 1, 21)), // Tuesday night
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // Wednesday morning, with the screen on all night
+    const wednesday = new Date(2026, 11, 2, 7);
+    setClock(wednesday);
+    await userEvent.click(canvas.getByRole("button", { name: "Play" }));
+
+    await waitFor(() => {
+      expect(canvas.getByText(formatLongDate(wednesday))).toBeInTheDocument();
+    });
+  },
+};
+
+export const PlayAtTheEndStartsAgain: Story = {
+  tags: ["!dev"],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const position = canvas.getByRole("slider", { name: "Playback position" });
+    await waitFor(() => expect(position).toBeEnabled());
+    const audio = canvasElement.querySelector("audio")!;
+
+    // Page Up skips 30 seconds, past the end of the short test recording
+    fireEvent.keyDown(position, { key: "PageUp" });
+    await waitFor(() => expect(audio.currentTime).toBe(audio.duration));
+
+    await userEvent.click(canvas.getByRole("button", { name: "Play" }));
+
+    await waitFor(() => expect(audio.currentTime).toBe(0));
+  },
+};
+
+export const FocusMovesToBackWhenLastRecordingFails: Story = {
+  tags: ["!dev"],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole("button", { name: "Next" }).focus();
+    for (let i = 0; i < 5; i++) {
+      await userEvent.keyboard("{Enter}");
+    }
+    await waitFor(() => {
+      expect(canvas.getByRole("button", { name: "Play" })).toHaveFocus();
+    });
+
+    failRecording(canvasElement);
+
+    await waitFor(() => {
+      expect(canvas.getByRole("button", { name: "Back" })).toHaveFocus();
     });
   },
 };
