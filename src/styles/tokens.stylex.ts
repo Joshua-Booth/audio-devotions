@@ -35,6 +35,6 @@ export const screens = stylex.defineConsts({
   cramped: "@media (max-height: 44rem), (max-width: 24rem)",
   narrow: "@media (max-width: 24rem)",
   // Too narrow for "Pause" in two columns
-  narrowest: "@media (max-width: 21.49rem)",
+  narrowest: "@media (max-width: 20.49rem)",
   wide: "@media (min-width: 40rem)",
 });
