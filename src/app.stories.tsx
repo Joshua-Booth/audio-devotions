@@ -377,6 +377,38 @@ export const KeepsMichaelYoussefOverTheWeekend: Story = {
   },
 };
 
+export const MissingWeekendRecordingDoesNotFlicker: Story = {
+  tags: ["!dev"],
+  beforeEach: startAt(new Date(2026, 10, 27, 20)), // Friday evening
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await goToLastRecording(canvasElement);
+
+    // Friday's Michael Youssef file is missing, so every load of it fails
+    const audio = canvasElement.querySelector("audio")!;
+    audio.addEventListener("loadstart", () => {
+      if (audio.src.includes("ltw")) audio.dispatchEvent(new Event("error"));
+    });
+    failRecording(canvasElement);
+    const message = "Not available yet. Press Back.";
+    await waitFor(() => expect(canvas.getByText(message)).toBeVisible());
+
+    let messageHid = false;
+    const watcher = new MutationObserver(() => {
+      if (!canvas.queryByText(message)) messageHid = true;
+    });
+    watcher.observe(canvasElement, { childList: true, subtree: true });
+
+    // Saturday plays the same missing file, so the message stays put
+    setClock(new Date(2026, 10, 28, 7));
+    wakeScreen();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    watcher.disconnect();
+
+    expect(messageHid).toBe(false);
+  },
+};
+
 export const RetriesWhenTheNetworkComesBack: Story = {
   tags: ["!dev"],
   play: async ({ canvasElement }) => {

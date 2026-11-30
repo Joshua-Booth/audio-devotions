@@ -64,16 +64,15 @@ export function useAudioPlayer() {
     [todaysDevotions, reset]
   );
 
-  // Loads today's recording on a new day, and says whether the day changed.
-  // Michael Youssef plays Friday's all weekend, so a recording that stays the
-  // same carries on as it was.
+  // On a new day, loads today's recording and says whether it did. Michael
+  // Youssef plays Friday's file all weekend, so a recording whose file stays
+  // the same carries on as it was, even one that failed.
   const moveToNewDay = useCallback(() => {
-    const today = todaysDevotions();
-    if (today === devotions) return false;
-    const newUrl = today[currentIndex]!.url;
-    if (newUrl !== url) reset(newUrl);
+    const newUrl = todaysDevotions()[currentIndex]!.url;
+    if (newUrl === devotions[currentIndex]!.url) return false;
+    reset(newUrl);
     return true;
-  }, [todaysDevotions, devotions, currentIndex, url, reset]);
+  }, [todaysDevotions, devotions, currentIndex, reset]);
 
   const handleError = useCallback(() => {
     const position = playerRef.current?.currentTime ?? 0;
