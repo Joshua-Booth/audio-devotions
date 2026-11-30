@@ -69,18 +69,24 @@ const styles = stylex.create({
     transform: { default: null, ":active": "scale(0.98)" },
   },
   // Each icon sits above its label. Below 40rem wide, Back and Next are short
-  // and wide, so theirs sits beside it.
+  // and wide, so theirs sits beside it. On short, wide screens, the label's
+  // line box already leaves a gap above the letters, so the icon sits right
+  // on it, and there's a little room under the "p" in Stop and "y" in Play.
   main: {
     minHeight: {
       default: "9rem",
-      [screens.sideways]: "5rem",
+      [screens.sideways]: "6.25rem",
       [screens.large]: "13rem",
     },
     flexDirection: "column",
-    gap: "0.25rem",
+    gap: { default: "0.25rem", [screens.sideways]: 0 },
   },
   side: {
-    minHeight: { default: "5rem", [screens.large]: "13rem" },
+    minHeight: {
+      default: "5rem",
+      [screens.sideways]: "6.25rem",
+      [screens.large]: "13rem",
+    },
     flexDirection: {
       default: "row",
       [screens.sideways]: "column",
@@ -89,7 +95,7 @@ const styles = stylex.create({
     flexWrap: { default: null, [screens.narrow]: "wrap" },
     gap: {
       default: "0.5rem",
-      [screens.sideways]: "0.25rem",
+      [screens.sideways]: 0,
       [screens.large]: "0.25rem",
     },
   },
@@ -97,19 +103,27 @@ const styles = stylex.create({
     flexShrink: 0,
     width: {
       default: "4rem",
-      [screens.sideways]: "2.25rem",
+      [screens.sideways]: "2rem",
       [screens.large]: "6.5rem",
     },
     height: {
       default: "4rem",
-      [screens.sideways]: "2.25rem",
+      [screens.sideways]: "2rem",
       [screens.large]: "6.5rem",
     },
   },
   sideIcon: {
     flexShrink: 0,
-    width: { default: "2.25rem", [screens.large]: "6.5rem" },
-    height: { default: "2.25rem", [screens.large]: "6.5rem" },
+    width: {
+      default: "2.25rem",
+      [screens.sideways]: "2rem",
+      [screens.large]: "6.5rem",
+    },
+    height: {
+      default: "2.25rem",
+      [screens.sideways]: "2rem",
+      [screens.large]: "6.5rem",
+    },
   },
   invisible: {
     visibility: "hidden",

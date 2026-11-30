@@ -201,11 +201,17 @@ const styles = stylex.create({
     lineHeight: 1,
     fontWeight: 700,
   },
+  // On short, wide screens, the buttons are taller to fit each icon above its
+  // label, so the gaps above them shrink to make room
   main: {
     display: "flex",
     flexDirection: "column",
     flexGrow: 1,
-    gap: { default: "0.75rem", [screens.large]: "1.5rem" },
+    gap: {
+      default: "0.75rem",
+      [screens.sideways]: "0.5rem",
+      [screens.large]: "1.5rem",
+    },
   },
   nowPlaying: {
     marginBlock: "auto",
@@ -224,7 +230,11 @@ const styles = stylex.create({
     hyphens: "auto",
   },
   date: {
-    marginTop: { default: "0.75rem", [screens.large]: "1rem" },
+    marginTop: {
+      default: "0.75rem",
+      [screens.sideways]: "0.5rem",
+      [screens.large]: "1rem",
+    },
     fontSize: textSize.primary,
     lineHeight: 1.25,
     fontWeight: 700,
@@ -261,7 +271,11 @@ const styles = stylex.create({
   player: {
     display: "flex",
     flexDirection: "column",
-    gap: { default: "0.75rem", [screens.large]: "1.5rem" },
+    gap: {
+      default: "0.75rem",
+      [screens.sideways]: "0.5rem",
+      [screens.large]: "1.5rem",
+    },
   },
   // When a recording fails, the alert takes the place of the slider and
   // times, so it doesn't push the buttons down
