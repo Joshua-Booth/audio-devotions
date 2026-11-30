@@ -3,7 +3,7 @@ command = "pnpm install && pnpm run build"
 publish = "build"
 
 [build.environment]
-NODE_VERSION = "24"
+NODE_VERSION = "26"
 
 [[headers]]
 for = "/assets/*"
