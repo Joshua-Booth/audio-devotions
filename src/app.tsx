@@ -247,13 +247,16 @@ const styles = stylex.create({
     borderColor: colors.alertEdge,
     backgroundColor: colors.alert,
     color: colors.alertInk,
-    fontSize: textSize.primary,
+    // Two lines fit in the slider and times' space, but three would push the
+    // buttons down. Where the second line ("yet. Press Next." or "Back.",
+    // 7.45em at most) won't fit inside the page's and alert's padding and the
+    // border, the text shrinks until it does. This only happens below 40rem
+    // wide, where the page's padding is 0.75rem.
+    fontSize: `min(${textSize.primary}, (100vw - 2.5rem - 10px) / 7.5)`,
     lineHeight: 1,
     fontWeight: 700,
     textAlign: "center",
     textWrap: "balance",
-    overflowWrap: "anywhere",
-    hyphens: "auto",
   },
   player: {
     display: "flex",
