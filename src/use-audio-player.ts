@@ -17,6 +17,10 @@ const CHECK_INTERVAL_MS = 30_000;
 // Pressing Play this close to the end starts the recording again
 const END_SLACK_SECONDS = 0.25;
 
+// Safari stalls rather than failing when the connection drops part-way, so a
+// recording that waits this long for data while playing counts as failed
+const STALL_TIMEOUT_MS = 15_000;
+
 const isSameDay = (a?: Devotion, b?: Devotion) =>
   a?.date.toDateString() === b?.date.toDateString();
 
@@ -32,6 +36,7 @@ export function useAudioPlayer() {
   const playerRef = useRef<HTMLVideoElement | null>(null);
   // Where a recording that failed part-way picks up once it loads again
   const resumeAtRef = useRef(0);
+  const stallTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Derived values
   const { name: title, date } = devotions[currentIndex]!;
@@ -39,6 +44,7 @@ export function useAudioPlayer() {
   const hasNext = currentIndex < devotions.length - 1;
 
   const reset = useCallback((newUrl: string) => {
+    clearTimeout(stallTimerRef.current);
     resumeAtRef.current = 0;
     setUrl(newUrl);
     setCurrentTime(0);
@@ -75,6 +81,7 @@ export function useAudioPlayer() {
   }, [todaysDevotions, devotions, currentIndex, reset]);
 
   const handleError = useCallback(() => {
+    clearTimeout(stallTimerRef.current);
     const position = playerRef.current?.currentTime ?? 0;
     if (position > 0) resumeAtRef.current = position;
     setErrored(true);
@@ -193,8 +200,15 @@ export function useAudioPlayer() {
       if (!errored) setPlaying(true);
     },
     onPause: () => {
+      clearTimeout(stallTimerRef.current);
       if (!errored) setPlaying(false);
     },
+    onWaiting: () => {
+      if (keepingAlive || errored || !playing) return;
+      clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = setTimeout(handleError, STALL_TIMEOUT_MS);
+    },
+    onPlaying: () => clearTimeout(stallTimerRef.current),
     onError: () => {
       if (keepingAlive) return;
       if (!errored) {
@@ -203,6 +217,8 @@ export function useAudioPlayer() {
       handleError();
     },
   };
+
+  useEffect(() => () => clearTimeout(stallTimerRef.current), []);
 
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
