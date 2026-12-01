@@ -508,3 +508,19 @@ export const FocusMovesToBackWhenLastRecordingFails: Story = {
     });
   },
 };
+
+export const FocusMovesFromTheSliderWhenRecordingFails: Story = {
+  tags: ["!dev"],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const position = canvas.getByRole("slider", { name: "Playback position" });
+    await waitFor(() => expect(position).toBeEnabled());
+    position.focus();
+
+    failRecording(canvasElement);
+
+    await waitFor(() => {
+      expect(canvas.getByRole("button", { name: "Next" })).toHaveFocus();
+    });
+  },
+};
