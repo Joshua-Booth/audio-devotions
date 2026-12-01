@@ -1,7 +1,9 @@
-import type { Preview } from "@storybook/react-vite";
+import addonA11y from "@storybook/addon-a11y";
+import addonDocs from "@storybook/addon-docs";
+import { definePreview } from "@storybook/react-vite";
 import "../src/global.css";
 
-const preview: Preview = {
+export default definePreview({
   parameters: {
     a11y: {
       // 'todo' - show a11y violations in the test UI only
@@ -10,6 +12,5 @@ const preview: Preview = {
       test: "error",
     },
   },
-};
-
-export default preview;
+  addons: [addonA11y(), addonDocs()],
+});
