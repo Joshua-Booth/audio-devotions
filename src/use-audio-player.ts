@@ -1,4 +1,5 @@
 import {
+  type RefObject,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -18,8 +19,15 @@ const CHECK_INTERVAL_MS = 30_000;
 const END_SLACK_SECONDS = 0.25;
 
 // Safari stalls rather than failing when the connection drops part-way, so a
-// recording that waits this long for data while playing counts as failed
+// recording that waits this long with no data arriving counts as failed
 const STALL_TIMEOUT_MS = 15_000;
+
+type Timer = ReturnType<typeof setTimeout> | undefined;
+
+function stopTimer(timer: RefObject<Timer>) {
+  clearTimeout(timer.current);
+  timer.current = undefined;
+}
 
 const isSameDay = (a?: Devotion, b?: Devotion) =>
   a?.date.toDateString() === b?.date.toDateString();
@@ -36,7 +44,7 @@ export function useAudioPlayer() {
   const playerRef = useRef<HTMLVideoElement | null>(null);
   // Where a recording that failed part-way picks up once it loads again
   const resumeAtRef = useRef(0);
-  const stallTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stallTimerRef = useRef<Timer>(undefined);
 
   // Derived values
   const { name: title, date } = devotions[currentIndex]!;
@@ -44,7 +52,7 @@ export function useAudioPlayer() {
   const hasNext = currentIndex < devotions.length - 1;
 
   const reset = useCallback((newUrl: string) => {
-    clearTimeout(stallTimerRef.current);
+    stopTimer(stallTimerRef);
     resumeAtRef.current = 0;
     setUrl(newUrl);
     setCurrentTime(0);
@@ -81,7 +89,7 @@ export function useAudioPlayer() {
   }, [todaysDevotions, devotions, currentIndex, reset]);
 
   const handleError = useCallback(() => {
-    clearTimeout(stallTimerRef.current);
+    stopTimer(stallTimerRef);
     const position = playerRef.current?.currentTime ?? 0;
     if (position > 0) resumeAtRef.current = position;
     setErrored(true);
@@ -170,6 +178,11 @@ export function useAudioPlayer() {
 
   const keepingAlive = url === KEEP_ALIVE_SILENCE;
 
+  const startStallTimer = () => {
+    clearTimeout(stallTimerRef.current);
+    stallTimerRef.current = setTimeout(handleError, STALL_TIMEOUT_MS);
+  };
+
   const readDuration = (e: React.SyntheticEvent<HTMLVideoElement>) => {
     const player = e.target as HTMLVideoElement;
     if (keepingAlive || !Number.isFinite(player.duration)) return;
@@ -200,15 +213,18 @@ export function useAudioPlayer() {
       if (!errored) setPlaying(true);
     },
     onPause: () => {
-      clearTimeout(stallTimerRef.current);
+      stopTimer(stallTimerRef);
       if (!errored) setPlaying(false);
     },
     onWaiting: () => {
       if (keepingAlive || errored || !playing) return;
-      clearTimeout(stallTimerRef.current);
-      stallTimerRef.current = setTimeout(handleError, STALL_TIMEOUT_MS);
+      startStallTimer();
     },
-    onPlaying: () => clearTimeout(stallTimerRef.current),
+    // Data still arriving means a slow connection rather than a dropped one
+    onProgress: () => {
+      if (stallTimerRef.current !== undefined) startStallTimer();
+    },
+    onPlaying: () => stopTimer(stallTimerRef),
     onError: () => {
       if (keepingAlive) return;
       if (!errored) {
@@ -218,7 +234,7 @@ export function useAudioPlayer() {
     },
   };
 
-  useEffect(() => () => clearTimeout(stallTimerRef.current), []);
+  useEffect(() => () => stopTimer(stallTimerRef), []);
 
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
