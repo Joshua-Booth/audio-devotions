@@ -87,12 +87,14 @@ Default.test(
 );
 
 Default.test("stops playback", async ({ canvas, userEvent }) => {
+  const stopButton = canvas.getByRole("button", { name: "Stop" });
+
   await userEvent.click(canvas.getByRole("button", { name: "Play" }));
   await waitFor(() => {
     expect(canvas.getByRole("button", { name: "Pause" })).toBeInTheDocument();
   });
 
-  await userEvent.click(canvas.getByRole("button", { name: "Stop" }));
+  await userEvent.click(stopButton);
   await waitFor(() => {
     expect(canvas.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
