@@ -7,7 +7,8 @@ import {
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef } from "react";
-import ReactPlayer from "react-player";
+import HtmlPlayer from "react-player/HtmlPlayer";
+import { createReactPlayer } from "react-player/ReactPlayer";
 
 import { formatClock, formatLongDate, formatShortDate } from "./format";
 import { SeekSlider } from "./seek-slider";
@@ -16,6 +17,16 @@ import { colors, screens, textSize } from "./styles/tokens.stylex";
 import { toggleColour } from "./theme";
 import { TransportButton } from "./transport-button";
 import { useAudioPlayer } from "./use-audio-player";
+
+// ReactPlayer with only its plain HTML player, so the build leaves out the
+// video players (HLS, DASH, YouTube and more) that the app never loads
+const htmlPlayer = {
+  key: "html",
+  name: "html",
+  canPlay: () => true,
+  player: HtmlPlayer,
+};
+const ReactPlayer = createReactPlayer([htmlPlayer], htmlPlayer);
 
 export function App() {
   const {
