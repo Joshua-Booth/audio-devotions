@@ -52,6 +52,31 @@ const failRecording = (canvasElement: HTMLElement) =>
 
 const wakeScreen = () => document.dispatchEvent(new Event("visibilitychange"));
 
+const moveClockOn = (ms: number) => setClock(new Date(Date.now() + ms));
+
+// Lets 40 seconds pass on the clock in 4 real ones, so the app sees them
+const waitFortySeconds = async (eachSecond?: () => void) => {
+  for (let i = 0; i < 40; i++) {
+    moveClockOn(1000);
+    eachSecond?.();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+};
+
+// Presses Play and makes the recording look like it's playing, though it
+// doesn't move, as when its connection drops. The test setup's play() would
+// leave it paused.
+const startPlaying = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  await userEvent.click(canvas.getByRole("button", { name: "Play" }));
+  await waitFor(() => {
+    expect(canvas.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+  const audio = canvasElement.querySelector("audio")!;
+  Object.defineProperty(audio, "paused", { configurable: true, value: false });
+  return audio;
+};
+
 export const Default = meta.story();
 
 export const YellowOnBlack = meta.story({
@@ -233,6 +258,73 @@ Default.test(
     await waitFor(() => {
       expect(canvas.getByRole("button", { name: "Play" })).toBeEnabled();
     });
+  }
+);
+
+Default.test(
+  "shows a message when a playing recording stops loading",
+  { beforeEach: startAt(new Date(2026, 11, 1, 19)) }, // Tuesday evening
+  async ({ canvas, canvasElement }) => {
+    await startPlaying(canvasElement);
+
+    // Each try moves the clock on a second, so 15 seconds pass quickly
+    await waitFor(
+      () => {
+        moveClockOn(1000);
+        expect(
+          canvas.getByText("Not available yet. Press Next.")
+        ).toBeVisible();
+      },
+      { timeout: 5000 }
+    );
+  }
+);
+
+Default.test(
+  "keeps playing a recording that moves",
+  { beforeEach: startAt(new Date(2026, 11, 1, 19)) }, // Tuesday evening
+  async ({ canvas, canvasElement }) => {
+    const audio = await startPlaying(canvasElement);
+    let position = 0;
+    Object.defineProperty(audio, "currentTime", { get: () => position });
+
+    await waitFortySeconds(() => position++);
+
+    expect(
+      canvas.queryByText("Not available yet. Press Next.")
+    ).not.toBeInTheDocument();
+  }
+);
+
+Default.test(
+  "keeps waiting while a recording still loads",
+  { beforeEach: startAt(new Date(2026, 11, 1, 19)) }, // Tuesday evening
+  async ({ canvas, canvasElement }) => {
+    const audio = await startPlaying(canvasElement);
+
+    // A slow connection, with a little more arriving each second
+    await waitFortySeconds(() => audio.dispatchEvent(new Event("progress")));
+
+    expect(
+      canvas.queryByText("Not available yet. Press Next.")
+    ).not.toBeInTheDocument();
+    expect(canvas.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  }
+);
+
+Default.test(
+  "doesn't fail a recording the browser hasn't started",
+  { beforeEach: startAt(new Date(2026, 11, 1, 19)) }, // Tuesday evening
+  async ({ canvas, userEvent }) => {
+    // The test setup's play() leaves the recording paused, as when the
+    // browser refuses to play it
+    await userEvent.click(canvas.getByRole("button", { name: "Play" }));
+
+    await waitFortySeconds();
+
+    expect(
+      canvas.queryByText("Not available yet. Press Next.")
+    ).not.toBeInTheDocument();
   }
 );
 
