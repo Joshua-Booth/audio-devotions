@@ -1,5 +1,4 @@
 import {
-  type RefObject,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -18,16 +17,11 @@ const CHECK_INTERVAL_MS = 30_000;
 // Pressing Play this close to the end starts the recording again
 const END_SLACK_SECONDS = 0.25;
 
-// Safari stalls rather than failing when the connection drops part-way, so a
-// recording that waits this long with no data arriving counts as failed
+// Safari and Firefox can sit on a dropped connection without failing, even
+// while saying they're playing. So a playing recording that hasn't moved, and
+// hasn't loaded any more, for this long counts as failed.
 const STALL_TIMEOUT_MS = 15_000;
-
-type Timer = ReturnType<typeof setTimeout> | undefined;
-
-function stopTimer(timer: RefObject<Timer>) {
-  clearTimeout(timer.current);
-  timer.current = undefined;
-}
+const STALL_CHECK_MS = 1000;
 
 const isSameDay = (a?: Devotion, b?: Devotion) =>
   a?.date.toDateString() === b?.date.toDateString();
@@ -44,7 +38,8 @@ export function useAudioPlayer() {
   const playerRef = useRef<HTMLVideoElement | null>(null);
   // Where a recording that failed part-way picks up once it loads again
   const resumeAtRef = useRef(0);
-  const stallTimerRef = useRef<Timer>(undefined);
+  // Set when more of the recording arrives, and cleared by the stall check
+  const loadedMoreRef = useRef(false);
 
   // Derived values
   const { name: title, date } = devotions[currentIndex]!;
@@ -52,7 +47,6 @@ export function useAudioPlayer() {
   const hasNext = currentIndex < devotions.length - 1;
 
   const reset = useCallback((newUrl: string) => {
-    stopTimer(stallTimerRef);
     resumeAtRef.current = 0;
     setUrl(newUrl);
     setCurrentTime(0);
@@ -89,7 +83,6 @@ export function useAudioPlayer() {
   }, [todaysDevotions, devotions, currentIndex, reset]);
 
   const handleError = useCallback(() => {
-    stopTimer(stallTimerRef);
     const position = playerRef.current?.currentTime ?? 0;
     if (position > 0) resumeAtRef.current = position;
     setErrored(true);
@@ -123,6 +116,30 @@ export function useAudioPlayer() {
     if (!playing && moveToNewDay()) return;
     if (errored) setUrl(devotions[currentIndex]!.url);
   });
+
+  // Fails a playing recording once it stops moving and stops loading. A slow
+  // connection still loads, and a paused element isn't trying to play.
+  useEffect(() => {
+    if (!playing || errored) return;
+    let position = Number.NaN;
+    let lastActive = Date.now();
+    const timer = setInterval(() => {
+      const player = playerRef.current;
+      if (
+        !player ||
+        player.paused ||
+        player.currentTime !== position ||
+        loadedMoreRef.current
+      ) {
+        position = player?.currentTime ?? Number.NaN;
+        loadedMoreRef.current = false;
+        lastActive = Date.now();
+      } else if (Date.now() - lastActive >= STALL_TIMEOUT_MS) {
+        handleError();
+      }
+    }, STALL_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [playing, errored, url, handleError]);
 
   useEffect(() => {
     const listener = () => checkIn();
@@ -178,11 +195,6 @@ export function useAudioPlayer() {
 
   const keepingAlive = url === KEEP_ALIVE_SILENCE;
 
-  const startStallTimer = () => {
-    clearTimeout(stallTimerRef.current);
-    stallTimerRef.current = setTimeout(handleError, STALL_TIMEOUT_MS);
-  };
-
   const readDuration = (e: React.SyntheticEvent<HTMLVideoElement>) => {
     const player = e.target as HTMLVideoElement;
     if (keepingAlive || !Number.isFinite(player.duration)) return;
@@ -213,18 +225,11 @@ export function useAudioPlayer() {
       if (!errored) setPlaying(true);
     },
     onPause: () => {
-      stopTimer(stallTimerRef);
       if (!errored) setPlaying(false);
     },
-    onWaiting: () => {
-      if (keepingAlive || errored || !playing) return;
-      startStallTimer();
-    },
-    // Data still arriving means a slow connection rather than a dropped one
     onProgress: () => {
-      if (stallTimerRef.current !== undefined) startStallTimer();
+      loadedMoreRef.current = true;
     },
-    onPlaying: () => stopTimer(stallTimerRef),
     onError: () => {
       if (keepingAlive) return;
       if (!errored) {
@@ -233,8 +238,6 @@ export function useAudioPlayer() {
       handleError();
     },
   };
-
-  useEffect(() => () => stopTimer(stallTimerRef), []);
 
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
