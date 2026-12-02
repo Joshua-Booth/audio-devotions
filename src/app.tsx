@@ -7,7 +7,8 @@ import {
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef } from "react";
-import ReactPlayer from "react-player";
+import HtmlPlayer from "react-player/HtmlPlayer";
+import { createReactPlayer } from "react-player/ReactPlayer";
 
 import { formatClock, formatLongDate, formatShortDate } from "./format";
 import { SeekSlider } from "./seek-slider";
@@ -16,6 +17,16 @@ import { colors, screens, textSize } from "./styles/tokens.stylex";
 import { toggleColour } from "./theme";
 import { TransportButton } from "./transport-button";
 import { useAudioPlayer } from "./use-audio-player";
+
+// ReactPlayer with only its plain HTML player, so the build leaves out the
+// video players (HLS, DASH, YouTube and more) that the app never loads
+const htmlPlayer = {
+  key: "html",
+  name: "html",
+  canPlay: () => true,
+  player: HtmlPlayer,
+};
+const ReactPlayer = createReactPlayer([htmlPlayer], htmlPlayer);
 
 export function App() {
   const {
@@ -38,19 +49,21 @@ export function App() {
   } = useAudioPlayer();
   const showPause = !errored && playing;
   const backRef = useRef<HTMLButtonElement>(null);
+  const sliderRef = useRef<HTMLInputElement>(null);
   const stopRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
 
-  // When the focused button hides or is disabled, move focus to one that
-  // works: Play, or after a failure the button the message names. A layout
-  // effect still sees focus on a button that's just been disabled.
+  // When the focused control hides or is disabled, move focus to a button
+  // that works: Play, or after a failure the button the message names. A
+  // layout effect still sees focus on a control that's just been disabled.
   useLayoutEffect(() => {
     const focused = document.activeElement;
     const lostFocus =
       (!hasPrevious && focused === backRef.current) ||
       (!hasNext && focused === nextRef.current) ||
-      (errored && (focused === playRef.current || focused === stopRef.current));
+      (errored &&
+        [sliderRef, stopRef, playRef].some((ref) => focused === ref.current));
     if (!lostFocus) return;
     const target = errored ? (hasNext ? nextRef : backRef) : playRef;
     target.current?.focus();
@@ -91,6 +104,7 @@ export function App() {
               {...stylex.props(styles.sameCell, errored && styles.invisible)}
             >
               <SeekSlider
+                ref={sliderRef}
                 currentTime={currentTime}
                 duration={duration}
                 disabled={errored}

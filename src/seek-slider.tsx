@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import type { Ref } from "react";
 
 import { formatSpokenDuration } from "./format";
 import { focusRing } from "./styles/shared";
@@ -19,6 +20,7 @@ interface SeekSliderProps {
   disabled: boolean;
   onSeek: (seconds: number) => void;
   onSkip: (seconds: number) => void;
+  ref?: Ref<HTMLInputElement>;
 }
 
 export function SeekSlider({
@@ -27,6 +29,7 @@ export function SeekSlider({
   disabled,
   onSeek,
   onSkip,
+  ref,
 }: SeekSliderProps) {
   const known = Number.isFinite(duration) && duration > 0;
   const progress = known ? Math.min(100, (currentTime / duration) * 100) : 0;
@@ -34,6 +37,7 @@ export function SeekSlider({
 
   return (
     <input
+      ref={ref}
       type="range"
       aria-label="Playback position"
       min={0}

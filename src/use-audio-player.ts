@@ -17,6 +17,12 @@ const CHECK_INTERVAL_MS = 30_000;
 // Pressing Play this close to the end starts the recording again
 const END_SLACK_SECONDS = 0.25;
 
+// Safari and Firefox can sit on a dropped connection without failing, even
+// while saying they're playing. So a playing recording that hasn't moved, and
+// hasn't loaded any more, for this long counts as failed.
+const STALL_TIMEOUT_MS = 15_000;
+const STALL_CHECK_MS = 1000;
+
 const isSameDay = (a?: Devotion, b?: Devotion) =>
   a?.date.toDateString() === b?.date.toDateString();
 
@@ -32,6 +38,8 @@ export function useAudioPlayer() {
   const playerRef = useRef<HTMLVideoElement | null>(null);
   // Where a recording that failed part-way picks up once it loads again
   const resumeAtRef = useRef(0);
+  // Set when more of the recording arrives, and cleared by the stall check
+  const loadedMoreRef = useRef(false);
 
   // Derived values
   const { name: title, date } = devotions[currentIndex]!;
@@ -108,6 +116,30 @@ export function useAudioPlayer() {
     if (!playing && moveToNewDay()) return;
     if (errored) setUrl(devotions[currentIndex]!.url);
   });
+
+  // Fails a playing recording once it stops moving and stops loading. A slow
+  // connection still loads, and a paused element isn't trying to play.
+  useEffect(() => {
+    if (!playing || errored) return;
+    let position = Number.NaN;
+    let lastActive = Date.now();
+    const timer = setInterval(() => {
+      const player = playerRef.current;
+      if (
+        !player ||
+        player.paused ||
+        player.currentTime !== position ||
+        loadedMoreRef.current
+      ) {
+        position = player?.currentTime ?? Number.NaN;
+        loadedMoreRef.current = false;
+        lastActive = Date.now();
+      } else if (Date.now() - lastActive >= STALL_TIMEOUT_MS) {
+        handleError();
+      }
+    }, STALL_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [playing, errored, url, handleError]);
 
   useEffect(() => {
     const listener = () => checkIn();
@@ -194,6 +226,9 @@ export function useAudioPlayer() {
     },
     onPause: () => {
       if (!errored) setPlaying(false);
+    },
+    onProgress: () => {
+      loadedMoreRef.current = true;
     },
     onError: () => {
       if (keepingAlive) return;
