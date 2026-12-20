@@ -41,11 +41,6 @@
       "description": "Group StyleX packages (the runtime and compiler share a version)",
       "matchPackageNames": ["/^@stylexjs\\//"],
       "groupName": "stylex"
-    },
-    {
-      "description": "TypeScript 7 has no JavaScript API, which Storybook and commitlint need",
-      "matchPackageNames": ["typescript"],
-      "allowedVersions": "<7"
     }
   ],
 
