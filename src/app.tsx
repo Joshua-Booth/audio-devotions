@@ -40,6 +40,7 @@ export function App() {
     errored,
     hasPrevious,
     hasNext,
+    canSeek,
     togglePlay,
     stop,
     previous,
@@ -62,12 +63,12 @@ export function App() {
     const lostFocus =
       (!hasPrevious && focused === backRef.current) ||
       (!hasNext && focused === nextRef.current) ||
-      (errored &&
-        [sliderRef, stopRef, playRef].some((ref) => focused === ref.current));
+      (!canSeek && focused === sliderRef.current) ||
+      (errored && [stopRef, playRef].some((ref) => focused === ref.current));
     if (!lostFocus) return;
     const target = errored ? (hasNext ? nextRef : backRef) : playRef;
     target.current?.focus();
-  }, [hasPrevious, hasNext, errored]);
+  }, [hasPrevious, hasNext, errored, canSeek]);
 
   return (
     <div {...stylex.props(styles.page)}>
@@ -107,7 +108,7 @@ export function App() {
                 ref={sliderRef}
                 currentTime={currentTime}
                 duration={duration}
-                disabled={errored}
+                disabled={!canSeek}
                 onSeek={seekTo}
                 onSkip={skipBy}
               />
