@@ -109,11 +109,9 @@ export function useAudioPlayer() {
     [handleError]
   );
 
-  // Moves to a new day, and tries a failed recording again, when the screen
-  // wakes, when the network comes back and every so often on screen. The
-  // message stays up while a retry loads, so a missing file doesn't flicker.
+  // Moves to a new day, and tries a failed recording again. The message stays
+  // up while a retry loads, so a missing file doesn't flicker.
   const checkIn = useEffectEvent(() => {
-    if (document.visibilityState !== "visible") return;
     if (!playing && moveToNewDay()) return;
     if (errored) setUrl(devotions[currentIndex]!.url);
   });
@@ -142,15 +140,22 @@ export function useAudioPlayer() {
     return () => clearInterval(timer);
   }, [playing, errored, url, handleError]);
 
+  // Checks in when the screen wakes, every so often on screen, and when the
+  // network comes back, even with the screen off. Off screen, a timer would
+  // keep retrying a missing file, and each retry stops the silence that keeps
+  // the lock screen controls.
   useEffect(() => {
-    const listener = () => checkIn();
-    const timer = setInterval(listener, CHECK_INTERVAL_MS);
-    document.addEventListener("visibilitychange", listener);
-    window.addEventListener("online", listener);
+    const onScreen = () => {
+      if (document.visibilityState === "visible") checkIn();
+    };
+    const networkBack = () => checkIn();
+    const timer = setInterval(onScreen, CHECK_INTERVAL_MS);
+    document.addEventListener("visibilitychange", onScreen);
+    window.addEventListener("online", networkBack);
     return () => {
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", listener);
-      window.removeEventListener("online", listener);
+      document.removeEventListener("visibilitychange", onScreen);
+      window.removeEventListener("online", networkBack);
     };
   }, []);
 
