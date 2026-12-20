@@ -77,6 +77,39 @@ const startPlaying = async (canvasElement: HTMLElement) => {
   return audio;
 };
 
+const nextTask = () => new Promise((resolve) => setTimeout(resolve));
+
+const holdMediaEvents = (audio: HTMLMediaElement) => {
+  let paused = true;
+  const held: string[] = [];
+  Object.defineProperty(audio, "paused", {
+    configurable: true,
+    get: () => paused,
+  });
+  audio.play = () => {
+    if (paused) {
+      paused = false;
+      held.push("play");
+    }
+    return Promise.resolve();
+  };
+  audio.pause = () => {
+    if (!paused) {
+      paused = true;
+      held.push("pause");
+    }
+  };
+  return {
+    held: () => held.length,
+    fire: async (limit: number) => {
+      for (let i = 0; i < limit && held.length > 0; i++) {
+        audio.dispatchEvent(new Event(held.shift()!));
+        await nextTask();
+      }
+    },
+  };
+};
+
 export const Default = meta.story();
 
 export const YellowOnBlack = meta.story({
@@ -239,6 +272,26 @@ Default.test(
     await waitFor(() => {
       expect(canvas.getByRole("button", { name: "Play" })).toBeInTheDocument();
     });
+  }
+);
+
+Default.test(
+  "settles after a quick second press",
+  async ({ canvas, canvasElement }) => {
+    await waitFor(() => {
+      expect(canvasElement.querySelector("audio")).toBeInTheDocument();
+    });
+    const events = holdMediaEvents(canvasElement.querySelector("audio")!);
+    const button = canvas.getByRole("button", { name: "Play" });
+
+    button.click();
+    await nextTask();
+    button.click();
+    await nextTask();
+    await events.fire(10);
+
+    expect(events.held()).toBe(0);
+    expect(canvas.getByRole("button", { name: "Play" })).toBeInTheDocument();
   }
 );
 

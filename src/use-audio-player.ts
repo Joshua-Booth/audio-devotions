@@ -220,12 +220,15 @@ export function useAudioPlayer() {
     onDurationChange: readDuration,
     onLoadedMetadata: readDuration,
     // Follow the element, so a recording stops when it ends (instead of
-    // ReactPlayer restarting it) and pausing from headphones sticks
-    onPlay: () => {
-      if (!errored) setPlaying(true);
+    // ReactPlayer restarting it) and pausing from headphones sticks. Skip an
+    // event the element has since undone. After a second press that lands
+    // before the first press's event, following it would start play() and
+    // pause() calls that never end.
+    onPlay: (e: React.SyntheticEvent<HTMLVideoElement>) => {
+      if (!errored && !(e.target as HTMLVideoElement).paused) setPlaying(true);
     },
-    onPause: () => {
-      if (!errored) setPlaying(false);
+    onPause: (e: React.SyntheticEvent<HTMLVideoElement>) => {
+      if (!errored && (e.target as HTMLVideoElement).paused) setPlaying(false);
     },
     onProgress: () => {
       loadedMoreRef.current = true;
