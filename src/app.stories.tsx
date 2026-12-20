@@ -52,6 +52,17 @@ const failRecording = (canvasElement: HTMLElement) =>
 
 const wakeScreen = () => document.dispatchEvent(new Event("visibilitychange"));
 
+// Starts a test with the screen off, and turns it back on after
+const screenOff = () => {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: "hidden",
+  });
+  return () => {
+    Reflect.deleteProperty(document, "visibilityState");
+  };
+};
+
 const moveClockOn = (ms: number) => setClock(new Date(Date.now() + ms));
 
 // Lets 40 seconds pass on the clock in 4 real ones, so the app sees them
@@ -463,6 +474,29 @@ Default.test(
 
 Default.test(
   "retries when the network comes back",
+  async ({ canvas, canvasElement }) => {
+    await waitFor(() => {
+      expect(canvasElement.querySelector("audio")).toBeInTheDocument();
+    });
+    failRecording(canvasElement);
+    await waitFor(() => {
+      expect(canvas.getByText("Not available yet. Press Next.")).toBeVisible();
+    });
+
+    window.dispatchEvent(new Event("online"));
+
+    await waitFor(() => {
+      expect(
+        canvas.queryByText("Not available yet. Press Next.")
+      ).not.toBeInTheDocument();
+    });
+    expect(canvas.getByRole("button", { name: "Play" })).toBeEnabled();
+  }
+);
+
+Default.test(
+  "retries when the network comes back with the screen off",
+  { beforeEach: screenOff },
   async ({ canvas, canvasElement }) => {
     await waitFor(() => {
       expect(canvasElement.querySelector("audio")).toBeInTheDocument();
