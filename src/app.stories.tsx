@@ -516,3 +516,23 @@ Default.test(
     });
   }
 );
+
+const tuesdayNight = new Date(2026, 11, 1, 21);
+const wednesdayMorning = new Date(2026, 11, 2, 7);
+
+Default.test(
+  "moves focus off the seek bar when a new day reloads it",
+  { beforeEach: startAt(tuesdayNight) },
+  async ({ canvas }) => {
+    const position = canvas.getByRole("slider", { name: "Playback position" });
+    await waitFor(() => expect(position).toBeEnabled());
+    position.focus();
+
+    setClock(wednesdayMorning);
+    wakeScreen();
+
+    await waitFor(() => {
+      expect(canvas.getByRole("button", { name: "Play" })).toHaveFocus();
+    });
+  }
+);

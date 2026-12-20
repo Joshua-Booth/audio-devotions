@@ -45,6 +45,7 @@ export function useAudioPlayer() {
   const { name: title, date } = devotions[currentIndex]!;
   const hasPrevious = currentIndex > 0;
   const hasNext = currentIndex < devotions.length - 1;
+  const canSeek = !errored && Number.isFinite(duration) && duration > 0;
 
   const reset = useCallback((newUrl: string) => {
     resumeAtRef.current = 0;
@@ -277,6 +278,7 @@ export function useAudioPlayer() {
     errored,
     hasPrevious,
     hasNext,
+    canSeek,
     togglePlay,
     stop,
     previous,

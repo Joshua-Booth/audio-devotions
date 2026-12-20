@@ -31,9 +31,7 @@ export function SeekSlider({
   onSkip,
   ref,
 }: SeekSliderProps) {
-  const known = Number.isFinite(duration) && duration > 0;
-  const progress = known ? Math.min(100, (currentTime / duration) * 100) : 0;
-  const inactive = disabled || !known;
+  const progress = disabled ? 0 : Math.min(100, (currentTime / duration) * 100);
 
   return (
     <input
@@ -41,14 +39,14 @@ export function SeekSlider({
       type="range"
       aria-label="Playback position"
       min={0}
-      max={known ? duration : 1}
+      max={disabled ? 1 : duration}
       step="any"
-      value={known ? Math.min(currentTime, duration) : 0}
-      disabled={inactive}
+      value={disabled ? 0 : Math.min(currentTime, duration)}
+      disabled={disabled}
       aria-valuetext={
-        known
-          ? `${formatSpokenDuration(currentTime)} of ${formatSpokenDuration(duration)}`
-          : "Loading"
+        disabled
+          ? "Loading"
+          : `${formatSpokenDuration(currentTime)} of ${formatSpokenDuration(duration)}`
       }
       onChange={(e) => onSeek(Number(e.target.value))}
       onKeyDown={(e) => {
@@ -61,7 +59,7 @@ export function SeekSlider({
         styles.slider,
         focusRing.base,
         focusRing.pill,
-        inactive && styles.inactive,
+        disabled && styles.inactive,
         styles.progress(`${progress}%`)
       )}
     />
