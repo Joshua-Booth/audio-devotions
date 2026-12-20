@@ -248,6 +248,20 @@ export function useAudioPlayer() {
     },
   };
 
+  // Tries a failed recording again, and plays it once it loads
+  const playAgain = () => {
+    if (!moveToNewDay()) setUrl(devotions[currentIndex]!.url);
+    setPlaying(true);
+  };
+
+  // Play and Pause on the lock screen and headphones. After a failure the
+  // silence that keeps those controls is playing, so the phone sends Pause
+  // for a press that means Play.
+  const pressPlay = useEffectEvent(() => (errored ? playAgain() : play()));
+  const pressPause = useEffectEvent(() =>
+    errored && !playing ? playAgain() : setPlaying(false)
+  );
+
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
 
@@ -256,11 +270,8 @@ export function useAudioPlayer() {
       artist: "Audio Devotions",
     });
 
-    navigator.mediaSession.setActionHandler("play", errored ? null : play);
-    navigator.mediaSession.setActionHandler(
-      "pause",
-      errored ? null : () => setPlaying(false)
-    );
+    navigator.mediaSession.setActionHandler("play", () => pressPlay());
+    navigator.mediaSession.setActionHandler("pause", () => pressPause());
     navigator.mediaSession.setActionHandler("nexttrack", hasNext ? next : null);
     navigator.mediaSession.setActionHandler(
       "previoustrack",
@@ -273,7 +284,7 @@ export function useAudioPlayer() {
       navigator.mediaSession.setActionHandler("nexttrack", null);
       navigator.mediaSession.setActionHandler("previoustrack", null);
     };
-  }, [title, errored, hasNext, hasPrevious, next, previous, play]);
+  }, [title, hasNext, hasPrevious, next, previous]);
 
   return {
     attachPlayer,

@@ -63,6 +63,23 @@ const screenOff = () => {
   };
 };
 
+// The handlers the app gives the lock screen and headphones
+const lockScreen = new Map<MediaSessionAction, MediaSessionActionHandler>();
+
+const watchLockScreen = () => {
+  const session = navigator.mediaSession;
+  const setActionHandler = session.setActionHandler.bind(session);
+  session.setActionHandler = (action, handler) => {
+    if (handler) lockScreen.set(action, handler);
+    else lockScreen.delete(action);
+    setActionHandler(action, handler);
+  };
+  return () => {
+    Reflect.deleteProperty(session, "setActionHandler");
+    lockScreen.clear();
+  };
+};
+
 const moveClockOn = (ms: number) => setClock(new Date(Date.now() + ms));
 
 // Lets 40 seconds pass on the clock in 4 real ones, so the app sees them
@@ -514,6 +531,33 @@ Default.test(
       ).not.toBeInTheDocument();
     });
     expect(canvas.getByRole("button", { name: "Play" })).toBeEnabled();
+  }
+);
+
+Default.test(
+  "plays a failed recording again from the lock screen",
+  { beforeEach: watchLockScreen },
+  async ({ canvas, canvasElement }) => {
+    await waitFor(() => {
+      expect(canvasElement.querySelector("audio")).toBeInTheDocument();
+    });
+    failRecording(canvasElement);
+    await waitFor(() => {
+      expect(canvas.getByText("Not available yet. Press Next.")).toBeVisible();
+    });
+
+    // The silence that keeps the lock screen controls is playing, so the
+    // phone shows Pause
+    const pause = lockScreen.get("pause");
+    expect(pause).toBeDefined();
+    pause?.({ action: "pause" });
+
+    await waitFor(() => {
+      expect(canvas.getByRole("button", { name: "Pause" })).toBeEnabled();
+    });
+    expect(
+      canvas.queryByText("Not available yet. Press Next.")
+    ).not.toBeInTheDocument();
   }
 );
 
