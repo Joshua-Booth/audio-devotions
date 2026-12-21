@@ -15,5 +15,6 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["./*.config.ts", "./.storybook/main.ts"]
+  "include": ["./*.ts", "./.storybook/main.ts"],
+  "exclude": ["./vitest.shims.d.ts"]
 }
