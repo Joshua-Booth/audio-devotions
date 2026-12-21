@@ -1,11 +1,19 @@
 /// <reference types="vitest/config" />
 import stylex from "@stylexjs/unplugin";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin, type ServerHook } from "vite";
 import fs from "node:fs";
 import path from "node:path";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
+
+// StyleX types its Vite plugin as `any`. This names the parts used below,
+// including two internals that StyleX doesn't publish.
+type StylexPlugin = Plugin & {
+  configureServer: ServerHook;
+  __stylexCollectCss: () => string;
+  __stylexGetSharedStore: () => { rulesById: Map<string, unknown> };
+};
 
 /**
  * StyleX's dev CSS throws "Invalid empty selector" when a component using a
@@ -18,8 +26,8 @@ import { playwright } from "@vitest/browser-playwright";
  * when Vite's dependency cache is empty, and Storybook drops it anyway.
  * https://github.com/meta/stylex/issues/1497
  */
-function stylexPlugin() {
-  const plugin = stylex.vite();
+function stylexPlugin(): Plugin {
+  const plugin: StylexPlugin = stylex.vite();
   const { configureServer } = plugin;
   let lastGoodCss = "";
   return {
@@ -37,7 +45,8 @@ function stylexPlugin() {
           lastGoodCss = plugin.__stylexCollectCss();
         } catch (error) {
           const isStartupRace =
-            error.message?.includes("Invalid empty selector") &&
+            error instanceof Error &&
+            error.message.includes("Invalid empty selector") &&
             !constFiles.every((file) => rulesById.has(file));
           if (!isStartupRace) return next();
         }
