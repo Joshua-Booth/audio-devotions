@@ -60,7 +60,7 @@ run = "oxlint --max-warnings 0"
 [tasks.typecheck]
 description = "Run TypeScript type checking"
 alias = "tt"
-run = "tsc --noEmit"
+run = "tsc -b"
 
 [tasks.storybook]
 description = "Start Storybook dev server"

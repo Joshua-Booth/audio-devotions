@@ -12,7 +12,7 @@ pre-commit:
       run: mise exec -- oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
     3_typecheck:
-      run: mise exec -- tsc --noEmit
+      run: mise exec -- tsc -b
 
 commit-msg:
   commands:
